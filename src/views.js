@@ -41,8 +41,9 @@ export function page({ title, locale, body, ...context }) {
   const client = staticArchive ? `<script type="module" src="${asset(locale, 'archive-client.js')}?v=cybernotes"></script>` : '';
   const theme = context.hasTheme ? `<script src="${asset(locale, 'theme.js')}?v=appearance"></script>` : '';
   const animations = context.hasAnimations ? `<script type="module" src="${asset(locale, 'animations.js')}?v=cybernotes"></script>` : '';
+  const icon = context.hasFavicon ? `<link rel="icon" type="image/png" sizes="64x64" href="${asset(locale, 'favicon.png')}">` : '';
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="${t.description}"><title>${esc(title)} · ${brand}</title>${theme}<link rel="stylesheet" href="${asset(locale, 'diario.css')}?v=cybernotes">${animations}${client}</head><body data-view="${context.path.slice(1) || 'portada'}">
+    <meta name="description" content="${t.description}"><title>${esc(title)} · ${brand}</title>${icon}${theme}<link rel="stylesheet" href="${asset(locale, 'diario.css')}?v=cybernotes">${animations}${client}</head><body data-view="${context.path.slice(1) || 'portada'}">
     <div class="page-backdrop" aria-hidden="true"><div class="page-backdrop-light"></div><div class="page-backdrop-lines"></div></div>
     ${masthead({ locale, ...context })}
     <main class="wrap" id="contenido"${staticArchive ? ` data-archive="${context.today}"` : ''}>${body}</main>

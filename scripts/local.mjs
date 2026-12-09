@@ -20,11 +20,12 @@ if (process.argv[1] && new URL(import.meta.url).pathname.endsWith('/local.mjs') 
     database.close();
   } else {
     const stylesheet = readFileSync('assets/diario.css', 'utf8');
+    const favicon = readFileSync('assets/favicon.png');
     const cover = existsSync('assets/portada.jpg') ? readFileSync('assets/portada.jpg') : null;
     const [animations, theme] = await Promise.all([
       browserBundle('src/animations/index.js'), browserBundle('src/theme.js', 'iife'),
     ]);
-    const app = createApp({ stylesheet, cover, animations, theme });
+    const app = createApp({ stylesheet, cover, animations, theme, favicon });
     const port = Number(process.env.DIARIO_PORT ?? 4070);
     const hostname = '127.0.0.1';
     createServer(async (request, response) => {

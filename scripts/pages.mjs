@@ -45,13 +45,13 @@ async function saveSnapshot(path, snapshot) {
 
 export async function buildPages({ database, now = new Date(), root = 'dist/pages', basePath = '', snapshotPath }) {
   const DB = sqliteAdapter(database);
-  const [stylesheet, cover, animations, client, theme] = await Promise.all([
+  const [stylesheet, cover, animations, client, theme, favicon] = await Promise.all([
     readFile('assets/diario.css', 'utf8'), readFile('assets/portada.jpg'),
     browserBundle('src/animations/index.js'), browserBundle('src/archive-client.js'),
-    browserBundle('src/theme.js', 'iife'),
+    browserBundle('src/theme.js', 'iife'), readFile('assets/favicon.png'),
   ]);
   await mkdir(root, { recursive: true });
-  const app = createApp({ stylesheet, cover, animations, theme });
+  const app = createApp({ stylesheet, cover, animations, theme, favicon });
   const articles = database.prepare('SELECT * FROM articles ORDER BY edition DESC, priority DESC, published DESC, id').all();
   const visible = articles.filter(item => item.edition <= editionDay(now));
   const snapshot = { version: 1, articles, status: database.prepare('SELECT * FROM source_status ORDER BY source').all() };
@@ -67,7 +67,7 @@ export async function buildPages({ database, now = new Date(), root = 'dist/page
   }
   await Promise.all([
     writeFile(join(root, '.nojekyll'), ''), writeFile(join(root, 'animations.js'), animations),
-    writeFile(join(root, 'theme.js'), theme),
+    writeFile(join(root, 'theme.js'), theme), writeFile(join(root, 'favicon.png'), favicon),
     writeFile(join(root, 'archive-client.js'), client), writeFile(join(root, 'archivo-data.json'), JSON.stringify(visible)),
     copyFile('assets/diario.css', join(root, 'diario.css')), copyFile('assets/portada.jpg', join(root, 'portada.jpg')),
   ]);

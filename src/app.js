@@ -27,7 +27,7 @@ const headers = {
   'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self' https://chatgpt.com",
 };
 
-export function createApp({ stylesheet, cover, animations, theme }) {
+export function createApp({ stylesheet, cover, animations, theme, favicon }) {
   return async (request, env, { now = new Date(), hosted = false, pages = false, basePath = '' } = {}) => {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -59,6 +59,7 @@ export function createApp({ stylesheet, cover, animations, theme }) {
     if (path === '/animations.js' && animations) return new Response(animations, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300' } });
     if (path === '/theme.js' && theme) return new Response(theme, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300' } });
     if (path === '/portada.jpg' && cover) return new Response(cover, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' } });
+    if (path === '/favicon.png' && favicon) return new Response(request.method === 'HEAD' ? null : favicon, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
     const { DB: db } = env;
     const today = editionDay(now);
     const query = url.searchParams;
@@ -101,7 +102,7 @@ export function createApp({ stylesheet, cover, animations, theme }) {
         const sectionLeads = await getSectionLeads(db, today, lead?.id);
         body = front({ locale, today, lead, sectionLeads, regionalLeads, todayCounts, lastChecked, hasPhoto: Boolean(cover) });
       }
-      return new Response(request.method === 'HEAD' ? null : page({ title, locale, today, path, filters, good, total: sources.length, body, pageNumber, hasAnimations: Boolean(animations), hasTheme: Boolean(theme) }), { headers: responseHeaders });
+      return new Response(request.method === 'HEAD' ? null : page({ title, locale, today, path, filters, good, total: sources.length, body, pageNumber, hasAnimations: Boolean(animations), hasTheme: Boolean(theme), hasFavicon: Boolean(favicon) }), { headers: responseHeaders });
     } catch (error) {
       console.error('Error leyendo el archivo', error);
       return new Response(locale.t.unavailable, { status: 503, headers: responseHeaders });
