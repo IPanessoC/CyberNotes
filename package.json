@@ -1,0 +1,21 @@
+{
+  "name": "cybernotes",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pages:build": "node scripts/pages.mjs",
+    "start": "node scripts/local.mjs",
+    "update": "node scripts/local.mjs --update",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.7"
+  },
+  "dependencies": {
+    "gsap": "3.15.1"
+  }
+}
