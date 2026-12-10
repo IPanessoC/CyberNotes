@@ -31,7 +31,7 @@ async function applyArchiveQuery(root) {
   const pageNumber = archivePage(query);
   root.setAttribute('aria-busy', 'true');
   try {
-    const response = await fetch(new URL('archivo-data.json', rootURL));
+    const response = await fetch(new URL('archivo-data.json', rootURL), { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const articles = await response.json();
     const result = filterPublicArchive(articles, filters, pageNumber);
