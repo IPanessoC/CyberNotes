@@ -81,15 +81,22 @@ if (process.argv[1] && /[/\\]pages\.mjs$/.test(process.argv[1])) {
   const snapshotPath = values.snapshot ? resolve(values.snapshot) : null;
   await mkdir('data', { recursive: true });
   const database = new DatabaseSync(snapshotPath ? ':memory:' : 'data/diario.sqlite');
+  const now = new Date();
   try {
     migrateSQLite(database);
-    if (snapshotPath && existsSync(snapshotPath)) seed(database, JSON.parse(await readFile(snapshotPath, 'utf8')));
+    const previous = snapshotPath && existsSync(snapshotPath) ? JSON.parse(await readFile(snapshotPath, 'utf8')) : null;
+    if (previous) seed(database, previous);
     if (values.refresh) {
-      const result = await refresh(sqliteAdapter(database));
+      const result = await refresh(sqliteAdapter(database), { now });
       console.log(JSON.stringify(result));
+      if (result.every(item => item.error)) throw new Error('Fallaron todas las fuentes. Se conserva la última edición publicada.');
+      const current = new Map(database.prepare('SELECT id, edition FROM articles').all().map(({ id, edition }) => [id, edition]));
+      if (!current.size) throw new Error('Ninguna fuente entregó publicaciones y el archivo está vacío');
+      if (previous?.articles.some(({ id, edition }) => current.get(id) !== edition)) {
+        throw new Error('Faltan publicaciones del archivo anterior o cambió su fecha. Se conserva la última edición publicada.');
+      }
     }
-    if (values.refresh && !database.prepare('SELECT 1 FROM articles LIMIT 1').get()) throw new Error('Ninguna fuente entregó publicaciones y el archivo está vacío');
-    const count = await buildPages({ database, basePath, snapshotPath });
+    const count = await buildPages({ database, now, basePath, snapshotPath });
     console.log(`GitHub Pages: dist/pages · ${count} publicaciones`);
   } finally {
     database.close();
