@@ -108,16 +108,37 @@ async function hhs({ get, floor }) {
   return hhsItems(html).filter(item => item && item.edition >= floor);
 }
 
+async function secIndex(get, request) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await get(request, { accept: 'application/json' });
+      const result = await response.json();
+      if (result.timed_out || result._shards?.failed || !Array.isArray(result.hits?.hits)) {
+        throw new Error('Respuesta de EDGAR incompleta');
+      }
+      return result.hits.hits;
+    } catch (error) {
+      if (attempt >= 2 || (error.status && error.status < 500 && error.status !== 408)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 600 * 2 ** attempt));
+    }
+  }
+}
+
 async function sec({ get, floor, now }) {
   const end = new Date(now).toISOString().slice(0, 10);
-  const pages = await Promise.all(['8-K', '8-K/A'].map(async form => {
+  const pages = [];
+  const errors = [];
+  for (const form of ['8-K', '8-K/A']) {
     const request = new URL('https://efts.sec.gov/LATEST/search-index');
     request.search = new URLSearchParams({ forms: form, items: '1.05', dateRange: 'custom', startdt: floor, enddt: end });
-    const response = await get(request, { accept: 'application/json' });
-    const result = await response.json();
-    if (!Array.isArray(result.hits?.hits)) throw new Error('Respuesta de EDGAR inválida');
-    return result.hits.hits;
-  }));
+    try {
+      pages.push(await secIndex(get, request));
+    } catch (error) {
+      errors.push(form + ': ' + error.message);
+      if ([403, 429].includes(error.status)) break;
+    }
+  }
+  if (!pages.length) throw new Error('EDGAR · ' + errors.join(' · '));
   const filings = pages.flat().flatMap(({ _id, _source: item }) => {
     const file = _id?.split(':')[1];
     const cik = item?.ciks?.[0];
@@ -127,7 +148,7 @@ async function sec({ get, floor, now }) {
     const refer = `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${item.adsh.replace(/-/g, '')}/${file}`;
     return [{ refer, item, name }];
   });
-  return Promise.all(filings.map(async ({ refer, item, name }, index) => {
+  const entries = await Promise.all(filings.map(async ({ refer, item, name }, index) => {
     let brief = { affected: name };
     if (index < 4) {
       try { brief = incidentFilingBrief(await (await get(refer)).text(), name); } catch { /* The filing index still identifies the reporting entity. */ }
@@ -136,6 +157,7 @@ async function sec({ get, floor, now }) {
       'La empresa presentó un aviso de incidente material ante la SEC. El formulario oficial recoge el alcance y el impacto declarados por la empresa.',
       { key: item.adsh, priority: 70, label: 'Incidente material', brief });
   }));
+  return errors.length ? { entries, warning: 'EDGAR parcial · ' + errors.join(' · ') } : entries;
 }
 
 export function githubItem(item) {

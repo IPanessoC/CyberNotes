@@ -40,10 +40,10 @@ export function page({ title, locale, body, ...context }) {
   const staticArchive = locale.pages && context.path === '/archivo';
   const client = staticArchive ? `<script type="module" src="${asset(locale, 'archive-client.js')}?v=archive-cache"></script>` : '';
   const theme = context.hasTheme ? `<script src="${asset(locale, 'theme.js')}?v=appearance"></script>` : '';
-  const animations = context.hasAnimations ? `<script type="module" src="${asset(locale, 'animations.js')}?v=cybernotes"></script>` : '';
+  const animations = context.hasAnimations ? `<script type="module" src="${asset(locale, 'animations.js')}?v=orbit-1"></script>` : '';
   const icon = context.hasFavicon ? `<link rel="icon" type="image/png" sizes="64x64" href="${asset(locale, 'favicon.png')}?v=cn-1">` : '';
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="${t.description}"><title>${esc(title)} · ${brand}</title>${icon}${theme}<link rel="stylesheet" href="${asset(locale, 'diario.css')}?v=cybernotes">${animations}${client}</head><body data-view="${context.path.slice(1) || 'portada'}">
+    <meta name="description" content="${t.description}"><title>${esc(title)} · ${brand}</title>${icon}${theme}<link rel="stylesheet" href="${asset(locale, 'diario.css')}?v=orbit-1">${animations}${client}</head><body data-view="${context.path.slice(1) || 'portada'}">
     <div class="page-backdrop" aria-hidden="true"><div class="page-backdrop-light"></div><div class="page-backdrop-lines"></div></div>
     ${masthead({ locale, ...context })}
     <main class="wrap" id="contenido"${staticArchive ? ` data-archive="${context.today}"` : ''}>${body}</main>
@@ -87,7 +87,7 @@ export function story(article, locale) {
   return `<article class="story">${meta(article, locale)}${articleTitle(article)}${articleSummary(article, locale)}${official(article, locale.t.official)}</article>`;
 }
 
-export function front({ locale, today, lead, sectionLeads, regionalLeads, todayCounts, lastChecked, hasPhoto }) {
+export function front({ locale, today, lead, sectionLeads, regionalLeads, todayCounts, lastChecked, hasGlobe }) {
   const { t, time, number } = locale;
   const counts = Object.fromEntries(todayCounts.map(item => [item.section, item.total]));
   const right = sectionLeads.filter(article => article.rank === 1 && article.section !== lead?.section);
@@ -103,7 +103,7 @@ export function front({ locale, today, lead, sectionLeads, regionalLeads, todayC
   </section>
   ${lead ? `<div class="front-grid"><section aria-labelledby="lead-heading">
     <h2 class="kicker rule" id="lead-heading">${lead.edition === today ? t.onFront : t.latest}</h2><article class="lead-story">
-    ${hasPhoto ? `<div class="lead-photo"><img src="${asset(locale, 'portada.jpg')}" alt="" width="900" height="600" fetchpriority="high"><span>${t.image}</span></div>` : ''}
+    ${hasGlobe ? globePanel(locale) : ''}
     ${meta(lead, locale)}${articleTitle(lead)}${articleSummary(lead, locale)}${official(lead, t.readOfficial)}</article>
     </section><aside aria-labelledby="right-heading"><h2 class="kicker rule" id="right-heading">${t.other}</h2>
       ${right.map(article => compact(article, locale)).join('') || `<p class="empty-section">${t.noStories}</p>`}
@@ -130,7 +130,7 @@ export function directory({ health, isCurrent, locale }) {
   const group = (title, subset) => `<section class="source-group"><h2>${title}</h2><div class="directory">${subset.map(source => {
     const state = health[source.id];
     const current = isCurrent(state);
-    const status = state?.error?.startsWith('API de GitHub limitada') ? t.partial
+    const status = /^(API de GitHub limitada|EDGAR parcial)/.test(state?.error) ? t.partial
       : state?.error ? t.broken : current ? t.current : state ? t.checkPending : t.unchecked;
     return `<article class="source-card"><div class="metadata"><span class="status-lamp${current ? ' active' : ''}"></span>${status}<span>${t.countries[source.country]}</span></div>
       <h3><a href="${source.url}">${esc(source.name)}</a></h3><p>${esc(source.description[lang])}</p>
@@ -142,4 +142,20 @@ export function directory({ health, isCurrent, locale }) {
     ${group(t.regional, sources.filter(source => regionalCountries.includes(source.country)))}
     ${group(t.globalSources, sources.filter(source => !regionalCountries.includes(source.country)))}
     <section class="method"><h2>${t.process}</h2><p>${t.method}</p><p>${t.archiveMethod}</p><p>${t.original}</p></section>`;
+}
+
+function globePanel(locale) {
+  const es = locale.lang === 'es';
+  const hint = es ? 'Arrastra o usa las flechas para girar' : 'Drag or use arrow keys to rotate';
+  return `<figure class="orbit" hidden>
+    <canvas tabindex="0" aria-label="${es ? 'Tierra en 3D con satélites y centros de datos' : '3D Earth with satellites and data centers'}. ${hint}"></canvas>
+    <figcaption>${es ? 'Red global' : 'Global network'}</figcaption>
+    <span class="orbit-hint">${hint}</span>
+    <div class="orbit-controls">
+      <button type="button" data-spin></button>
+      <button type="button" data-zoom="-1" aria-label="${es ? 'Alejar' : 'Zoom out'}">−</button>
+      <button type="button" data-zoom="1" aria-label="${es ? 'Acercar' : 'Zoom in'}">+</button>
+    </div>
+    <script type="module" src="${asset(locale, 'globe.js')}?v=1"></script>
+  </figure>`;
 }

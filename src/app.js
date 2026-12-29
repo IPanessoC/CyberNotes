@@ -27,7 +27,7 @@ const headers = {
   'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self' https://chatgpt.com",
 };
 
-export function createApp({ stylesheet, cover, animations, theme, favicon }) {
+export function createApp({ stylesheet, globe, animations, theme, favicon }) {
   return async (request, env, { now = new Date(), hosted = false, pages = false, basePath = '' } = {}) => {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -58,7 +58,7 @@ export function createApp({ stylesheet, cover, animations, theme, favicon }) {
     if (path === '/diario.css') return new Response(stylesheet, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300' } });
     if (path === '/animations.js' && animations) return new Response(animations, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300' } });
     if (path === '/theme.js' && theme) return new Response(theme, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300' } });
-    if (path === '/portada.jpg' && cover) return new Response(cover, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' } });
+    if (path === '/globe.js' && globe) return new Response(globe, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
     if (path === '/favicon.png' && favicon) return new Response(request.method === 'HEAD' ? null : favicon, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
     const { DB: db } = env;
     const today = editionDay(now);
@@ -100,7 +100,7 @@ export function createApp({ stylesheet, cover, animations, theme, favicon }) {
         const [colombia, ...neighbors] = countries;
         const regionalLeads = [colombia.lead, ...neighbors.map(item => item.lead).filter(Boolean).sort((a, b) => b.edition.localeCompare(a.edition))].filter(Boolean).slice(0, 3);
         const sectionLeads = await getSectionLeads(db, today, lead?.id);
-        body = front({ locale, today, lead, sectionLeads, regionalLeads, todayCounts, lastChecked, hasPhoto: Boolean(cover) });
+        body = front({ locale, today, lead, sectionLeads, regionalLeads, todayCounts, lastChecked, hasGlobe: Boolean(globe) });
       }
       return new Response(request.method === 'HEAD' ? null : page({ title, locale, today, path, filters, good, total: sources.length, body, pageNumber, hasAnimations: Boolean(animations), hasTheme: Boolean(theme), hasFavicon: Boolean(favicon) }), { headers: responseHeaders });
     } catch (error) {

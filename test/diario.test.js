@@ -11,7 +11,7 @@ import { editionDay } from '../src/editorial.js';
 import { refresh } from '../src/ingest.js';
 import { certArReport, certMxBrief, certMxItems, cmfItems } from '../src/official-latam.js';
 import { ecucertItems, ponalItems, regionalSources } from '../src/regional.js';
-import { colcertItems, githubItem, hhsItems } from '../src/sources.js';
+import { colcertItems, githubItem, hhsItems, sources } from '../src/sources.js';
 import { getHealth, saveArticles } from '../src/store.js';
 
 const now = new Date('2026-12-08T12:00:00Z');
@@ -235,4 +235,36 @@ test('Las interacciones distinguen el lado de entrada del puntero', () => {
   assert.equal(edgeFromPointer(element, { clientX: 338, clientY: 74 }).origin, 'right center');
   assert.equal(edgeFromPointer(element, { clientX: 220, clientY: 51 }).origin, 'center top');
   assert.equal(edgeFromPointer(element, { clientX: 220, clientY: 97 }).origin, 'center bottom');
+});
+
+const edgar = sources.find(source => source.id === 'sec');
+const filing = {
+  _id: '0000000123-26-000001:notice.htm',
+  _source: { items: ['1.05'], file_type: '8-K', file_date: '2026-12-07', ciks: ['123'],
+    adsh: '0000000123-26-000001', display_names: ['Example Inc.'] },
+};
+
+test('EDGAR reintenta un HTTP 500 y conserva solo los avisos del apartado 1.05', async () => {
+  let calls = 0;
+  const items = await edgar.load({ now, floor: '2026-12-01', get: async url => {
+    if (typeof url === 'string') return new Response('');
+    if (++calls === 1) throw Object.assign(new Error('HTTP 500'), { status: 500 });
+    const hits = url.searchParams.get('forms') === '8-K'
+      ? [filing, { ...filing, _source: { ...filing._source, items: ['5.03'] } }] : [];
+    return Response.json({ hits: { hits } });
+  } });
+  assert.equal(calls, 3);
+  assert.deepEqual(items.map(item => item.key), [filing._source.adsh]);
+});
+
+test('EDGAR conserva la cobertura parcial y distingue una caída total', async () => {
+  const blocked = () => { throw Object.assign(new Error('HTTP 403'), { status: 403 }); };
+  const result = await edgar.load({ now, floor: '2026-12-01', get: async url => {
+    if (typeof url === 'string') return new Response('');
+    if (url.searchParams.get('forms') === '8-K/A') blocked();
+    return Response.json({ hits: { hits: [filing] } });
+  } });
+  assert.equal(result.entries.length, 1);
+  assert.match(result.warning, /EDGAR parcial.*8-K\/A: HTTP 403/);
+  await assert.rejects(edgar.load({ now, floor: '2026-12-01', get: blocked }), /EDGAR.*HTTP 403/);
 });
