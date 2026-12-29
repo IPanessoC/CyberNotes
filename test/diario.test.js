@@ -10,11 +10,37 @@ import { articleBrief, extractAdvisoryBrief, incidentFilingBrief, kevAction } fr
 import { editionDay } from '../src/editorial.js';
 import { refresh } from '../src/ingest.js';
 import { certArReport, certMxBrief, certMxItems, cmfItems } from '../src/official-latam.js';
-import { ecucertItems, ponalItems } from '../src/regional.js';
+import { ecucertItems, ponalItems, regionalSources } from '../src/regional.js';
 import { colcertItems, githubItem, hhsItems } from '../src/sources.js';
 import { getHealth, saveArticles } from '../src/store.js';
 
 const now = new Date('2026-12-08T12:00:00Z');
+
+test('CSIRT Salud usa la página pública de WordPress solo si falla la tabla principal', async () => {
+  const source = regionalSources.find(item => item.id === 'csirt-salud');
+  const row = date => `<tr><td></td><td><a href="/aviso.pdf">CSIRTSALUD-AV-${date}-53</a></td>
+    <td></td><td>Aviso de vulnerabilidad</td><td>Actualización de seguridad</td></tr>`;
+  const html = row('20261207') + row('20261101');
+  const options = { source, floor: '2026-12-01' };
+  const calls = [];
+  const direct = await source.load({ ...options, get: async url => {
+    calls.push(url);
+    return new Response(html);
+  } });
+  assert.deepEqual(calls, [source.url]);
+  const fallback = await source.load({ ...options, get: async url => {
+    if (url === source.url) return new Response('<title>Coming Soon</title>');
+    assert.equal(url, 'https://csirtsalud.gov.co/wp-json/wp/v2/pages?slug=boletines&_fields=link,content');
+    return Response.json([{ link: source.url, content: { protected: false, rendered: html } }]);
+  } });
+  assert.deepEqual(fallback, direct);
+  assert.deepEqual(fallback.map(item => item.edition), ['2026-12-07']);
+  assert.equal(fallback[0].url, 'https://csirtsalud.gov.co/aviso.pdf');
+  await assert.rejects(source.load({ ...options, get: async url => {
+    if (url === source.url) throw new Error('HTTP 503');
+    return Response.json([]);
+  } }), /HTTP 503.*API: Boletines públicos no disponibles/);
+});
 
 test('La fecha de edición usa la hora de Bogotá', () => {
   assert.equal(editionDay('2026-12-08T03:00:00Z'), '2026-12-07');

@@ -10,7 +10,7 @@ const technical = /vulnerab|\bCVE-\d{4}-|(?:actualizaci[oó]n|parche) de segurid
 
 export const regionalSources = [
   { id: 'csirt-salud', name: 'CSIRT Salud', country: 'co', url: 'https://csirtsalud.gov.co/boletines/',
-    description: { es: 'Alertas y avisos para el sector salud colombiano.', en: 'Alerts and advisories for the Colombian health sector.' }, load: onePage(saludItems) },
+    description: { es: 'Alertas y avisos para el sector salud colombiano.', en: 'Alerts and advisories for the Colombian health sector.' }, load: loadSalud },
   { id: 'csirt-ponal', name: 'CSIRT-PONAL', country: 'co', url: 'https://cc-csirt.policia.gov.co/alertas-tips',
     description: { es: 'Alertas y boletines de la Policía Nacional de Colombia.', en: 'Alerts and bulletins from the Colombian National Police.' }, load: onePage(ponalItems) },
   { id: 'ecucert', name: 'EcuCERT · ARCOTEL', country: 'ec', url: 'https://www.ecucert.gob.ec/alertas/',
@@ -69,6 +69,25 @@ function paginated(parse, query, first) {
     }
     return result;
   };
+}
+
+async function loadSalud({ get, floor, source }) {
+  let items;
+  try {
+    items = saludItems(await (await get(source.url)).text(), source.url);
+  } catch (pageError) {
+    // El sitio puede mostrar una portada de mantenimiento incluso con HTTP 200.
+    try {
+      const api = new URL('/wp-json/wp/v2/pages?slug=boletines&_fields=link,content', source.url);
+      const pages = await (await get(api.href)).json();
+      const page = pages.find(entry => entry.link === source.url && entry.content?.protected === false);
+      if (!page?.content.rendered) throw new Error('Boletines públicos no disponibles');
+      items = saludItems(page.content.rendered, source.url);
+    } catch (apiError) {
+      throw new Error(`CSIRT Salud · web: ${pageError.message} · API: ${apiError.message}`);
+    }
+  }
+  return items.filter(item => item.edition >= floor);
 }
 
 export function saludItems(html, base) {

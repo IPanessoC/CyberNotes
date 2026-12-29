@@ -13,7 +13,8 @@ on:
       - 'test/**'
       - 'package*.json'
   schedule:
-    - cron: '15 0,4,12,16,20 * * *'
+    # Bogotá (UTC-5): cada tres horas de 07:15 a 22:15.
+    - cron: '15 0,3,12,15,18,21 * * *'
 
 permissions:
   contents: read
@@ -29,33 +30,13 @@ jobs:
     permissions:
       pages: read
     outputs:
-      publish: ${{ steps.edition.outputs.publish }}
       base_path: ${{ steps.pages.outputs.base_path }}
     steps:
       - uses: actions/configure-pages@v5
         id: pages
-      - name: Comprobar si la edición del día ya está publicada
-        id: edition
-        shell: bash
-        env:
-          PAGES_URL: ${{ steps.pages.outputs.base_url }}
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            today=$(TZ=America/Bogota date +%F)
-            url="${PAGES_URL%/}/archivo/?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            if archive=$(curl --fail --silent --show-error --max-time 15 --header 'Cache-Control: no-cache' "$url") &&
-              grep -Fq "data-archive=\"$today\"" <<< "$archive"; then
-              echo 'publish=false' >> "$GITHUB_OUTPUT"
-              echo "La edición de $today ya está publicada."
-              exit 0
-            fi
-          fi
-          echo 'publish=true' >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
-    if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
