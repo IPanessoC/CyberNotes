@@ -13,8 +13,8 @@ on:
       - 'test/**'
       - 'package*.json'
   schedule:
-    # Bogotá (UTC-5): cada tres horas de 07:15 a 22:15.
-    - cron: '15 0,3,12,15,18,21 * * *'
+    # Comprobar cada hora, incluidos los cambios de día.
+    - cron: '15 * * * *'
 
 permissions:
   contents: read
@@ -29,14 +29,48 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       pages: read
+      deployments: read
     outputs:
+      publish: ${{ steps.interval.outputs.result }}
       base_path: ${{ steps.pages.outputs.base_path }}
     steps:
+      - name: Comprobar las tres horas desde el último despliegue exitoso
+        id: interval
+        uses: actions/github-script@v8
+        with:
+          script: |
+            if (context.eventName !== 'schedule') return true;
+
+            const deployments = github.paginate.iterator(github.rest.repos.listDeployments, {
+              ...context.repo, environment: 'github-pages', per_page: 30
+            });
+            for await (const { data } of deployments) {
+              for (const deployment of data) {
+                const { data: statuses } = await github.rest.repos.listDeploymentStatuses({
+                  ...context.repo, deployment_id: deployment.id, per_page: 100
+                });
+                const success = statuses.find(status => status.state === 'success');
+                if (!success) continue;
+
+                const published = Date.parse(success.created_at);
+                if (!Number.isFinite(published)) throw new Error('Fecha de despliegue inválida');
+                const next = published + 3 * 60 * 60 * 1000;
+                const due = Date.now() >= next;
+                core.info('Última publicación: ' + success.created_at);
+                core.info('Próxima publicación permitida desde: ' + new Date(next).toISOString());
+                core.info(due ? 'Actualizar fuentes y publicar.' : 'Aún no han pasado tres horas.');
+                return due;
+              }
+            }
+            core.info('Primera publicación de GitHub Pages.');
+            return true;
       - uses: actions/configure-pages@v5
         id: pages
+        if: steps.interval.outputs.result == 'true'
 
   build:
     needs: plan
+    if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
